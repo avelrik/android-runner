@@ -71,7 +71,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CODE: ${{ secrets.DEVICE_CODE }}
-          MINUTES: ${{ github.event.inputs.minutes || '320' }}
+          MINUTES: ${{ github.event.inputs.minutes || '9' }}
         run: |
           exec > >(tee -a /tmp/session.log) 2>&1
           bash ./session.sh
