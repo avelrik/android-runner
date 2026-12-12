@@ -1,10 +1,21 @@
-name: phone  # session trigger: edit this file to start one (3)
+name: phone
 
-# A persistent cloud Android phone.
-# Each run: restore the saved userdata image -> boot the emulator -> open a viewer
-# tunnel -> hold the session -> save the userdata image -> hand over to the next run.
-# A cron tick every 15 minutes keeps exactly one run queued, so the next session
-# starts the moment the current one ends.
+# MANUAL ONLY, and deliberately so.
+#
+# This workflow was built as a cloud phone: a viewer tunnel, taps from a browser, a
+# saved userdata image and a cron that restarted the session. GitHub's Actions terms
+# do not allow Actions to be used as a remote desktop, or to provision remote desktop
+# services, and they restrict hosted runners to building, testing, deploying and
+# publishing the repository's own software. A phone streamed to a person's browser is
+# the first thing; a device driven by hand is not the second.
+#
+# So the triggers are gone: no cron, no push. Nothing here runs unless a person asks
+# for it from the Actions tab, and the session is a short automated one.
+#
+# What is kept, because it is the useful part: the emulator boots from the AVD this
+# file creates, an APK is installed and launched, and the screen is captured and
+# published as an artifact. That is an app test rig, which is allowed and is what the
+# app release lane actually needs.
 
 on:
   workflow_dispatch:
@@ -12,12 +23,7 @@ on:
       minutes:
         description: session length in minutes
         required: false
-        default: '9'
-  schedule:
-    - cron: '*/15 * * * *'
-  push:
-    paths:
-      - '.github/workflows/phone.yml'
+        default: '1'
 
 concurrency:
   group: phone-device
@@ -74,7 +80,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CODE: ${{ secrets.DEVICE_CODE }}
-          MINUTES: ${{ github.event.inputs.minutes || '9' }}
+          MINUTES: ${{ github.event.inputs.minutes || '1' }}
         run: |
           exec > >(tee -a /tmp/session.log) 2>&1
           bash ./session.sh
