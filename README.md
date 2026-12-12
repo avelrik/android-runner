@@ -67,5 +67,37 @@ the new language only after a successful write.
 
 The one case that does not fall back is a stored bundle that exists but no longer opens, for
 example after a key change: `boot()` shows "language failed to load: <reason>" instead of
-using the copy inside the APK, and there is no reset control in the app. Treat the bundle key
-as part of the release contract, not a build detail.
+using the copy inside the APK, and there is no reset control in the app. See the defects
+below. Treat the bundle key as part of the release contract, not a build detail.
+
+## Defects this rig found in the app (for the app release lane)
+
+Two defects, both in the app, found by reading the shipped 1.1.9 APK instead of testing the
+happy path. Neither is fixed here: this repo only boots the app.
+
+### 1. No fallback when a stored bundle will not open, and no way to clear it
+
+`boot()` reads the stored bundle first. If it will not open, the app does not fall back to the
+copy inside the APK: it shows "language failed to load: <reason>" in an error bar, and there is
+no control anywhere in the app to clear the stored bundle. On a phone with no root that is a
+brick with a nice message on it. It is the only failure in the design that reaches every
+install at once, and a bundle key change is enough to cause it. Wanted: fall back to the
+packaged bundle, and a way to clear a bad stored bundle without root.
+
+Open question, unverified: the native side carries a "not a bundle" check that may return
+nothing for an unreadable file, which would let the JavaScript fall back to the packaged copy.
+That is Java and it was not decompiled, so it is recorded as unknown rather than resolved by
+optimism.
+
+### 2. The test that settles both, written so it can be run
+
+Build a debuggable APK, install it, let it download and store a bundle (launch once with a
+newer manifest published), then corrupt `bundle.avb` in place with
+`adb shell run-as com.avelrik.studio` (which works on a debuggable build only), relaunch, and
+read the screen. Falls back to the packaged language: the native check returns nothing and the
+JavaScript path is already safe. Stops on the error bar: defect 1 is confirmed. Either answer
+settles the Java question in the same run.
+
+A note on verification, because it cost time here: `raw.githubusercontent.com` served the
+previous version of this README for a minute after the commit. Check the contents API or the
+blob page, not the raw URL, before deciding a write failed.
