@@ -1,10 +1,21 @@
 name: android-emulator
 
+# A free cloud Android: this job boots a real Android emulator on a GitHub runner,
+# installs an APK, launches it, screenshots the screen, then opens a page in the
+# emulator browser and screenshots that too. Manual only - nothing runs on a timer.
 on:
   workflow_dispatch:
     inputs:
+      apk:
+        description: APK URL to install
+        required: false
+        default: https://avelrik.github.io/download/AvelrikStudio.apk
+      pkg:
+        description: Package id to launch
+        required: false
+        default: com.avelrik.studio
       url:
-        description: Page to open in the emulator browser
+        description: Page to open in the emulator browser afterwards
         required: false
         default: https://nufena.github.io/
 
@@ -25,10 +36,10 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
 
-      - name: Fetch a small public APK
+      - name: Fetch the APK
         run: |
-          curl -sSL -o apidemos.apk https://github.com/appium/android-apidemos/releases/download/v3.1.0/ApiDemos-debug.apk
-          ls -l apidemos.apk
+          curl -sSL -o app.apk "${{ github.event.inputs.apk }}"
+          ls -l app.apk
 
       - name: Boot emulator, install APK, launch it, screenshot
         uses: reactivecircus/android-emulator-runner@v2
@@ -40,18 +51,16 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             set -x
-            echo "android: $(adb shell getprop ro.build.version.release)  model: $(adb shell getprop ro.product.model)  abi: $(adb shell getprop ro.product.cpu.abi)"
-            adb install -r apidemos.apk
-            adb shell pm list packages | grep -i apis || true
-            adb shell am start -n io.appium.android.apis/.ApiDemos
-            sleep 8
-            adb exec-out screencap -p > shot-apidemos.png
-            echo "--- packages that can open a URL ---"
-            adb shell pm list packages | grep -Ei 'chrome|browser|webview' || true
+            echo "android $(adb shell getprop ro.build.version.release) / $(adb shell getprop ro.product.model) / $(adb shell getprop ro.product.cpu.abi)"
+            adb install -r app.apk
+            adb shell pm list packages | grep -i avelrik || true
+            adb shell monkey -p "${{ github.event.inputs.pkg }}" -c android.intent.category.LAUNCHER 1
+            sleep 20
+            adb exec-out screencap -p > shot-app.png
+            adb shell dumpsys window | grep -E 'mCurrentFocus' || true
             adb shell am start -a android.intent.action.VIEW -d "${{ github.event.inputs.url }}"
             sleep 15
             adb exec-out screencap -p > shot-web.png
-            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
             ls -l shot-*.png
 
       - name: Upload screenshots
