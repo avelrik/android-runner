@@ -12,7 +12,7 @@ on:
       minutes:
         description: session length in minutes
         required: false
-        default: '320'
+        default: '9'
   schedule:
     - cron: '*/15 * * * *'
 
