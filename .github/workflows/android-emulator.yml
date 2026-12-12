@@ -1,0 +1,63 @@
+name: android-emulator
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Page to open in the emulator browser
+        required: false
+        default: https://nufena.github.io/
+
+permissions:
+  contents: read
+
+jobs:
+  boot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Fetch a small public APK
+        run: |
+          curl -sSL -o apidemos.apk https://github.com/appium/android-apidemos/releases/download/v3.1.0/ApiDemos-debug.apk
+          ls -l apidemos.apk
+
+      - name: Boot emulator, install APK, launch it, screenshot
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis_playstore
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -x
+            echo "android: $(adb shell getprop ro.build.version.release)  model: $(adb shell getprop ro.product.model)  abi: $(adb shell getprop ro.product.cpu.abi)"
+            adb install -r apidemos.apk
+            adb shell pm list packages | grep -i apis || true
+            adb shell am start -n io.appium.android.apis/.ApiDemos
+            sleep 8
+            adb exec-out screencap -p > shot-apidemos.png
+            echo "--- packages that can open a URL ---"
+            adb shell pm list packages | grep -Ei 'chrome|browser|webview' || true
+            adb shell am start -a android.intent.action.VIEW -d "${{ github.event.inputs.url }}"
+            sleep 15
+            adb exec-out screencap -p > shot-web.png
+            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+            ls -l shot-*.png
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-screenshots
+          path: "*.png"
+          if-no-files-found: warn
