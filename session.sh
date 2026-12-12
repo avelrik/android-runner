@@ -10,6 +10,7 @@ export PATH="$PATH:$SDK/emulator:$SDK/platform-tools:$SDK/cmdline-tools/latest/b
 AVD=phone
 AVDDIR=$(cat /tmp/avddir 2>/dev/null || echo "$HOME/.android/avd/$AVD.avd")
 IMG="$AVDDIR/userdata-qemu.img"
+export ANDROID_AVD_HOME="$(dirname "$AVDDIR")"
 ASSET="${ASSET:-userdata-qemu.img.gz}"
 REPO="${GITHUB_REPOSITORY:-avelrik/android-runner}"
 CODE="${CODE:-}"
@@ -79,12 +80,15 @@ shot(){ adb exec-out screencap -p > "/tmp/$1" 2>/dev/null; ls -l "/tmp/$1"; }
 
 # ---------- boot ----------
 boot(){
-  say "starting emulator"
+  say "starting emulator (avd home $ANDROID_AVD_HOME, avd $AVDDIR)"
+  emulator -list-avds || true
+  ls -l "$AVDDIR" | head -20
+  say "config:"; grep -E 'image|hw.lcd|skin|dataPartition|ramSize|abi|tag' "$AVDDIR/config.ini" || true
   nohup emulator -avd "$AVD" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
         -no-snapshot -camera-back none -camera-front none -netdelay none -netspeed full \
         > /tmp/emu.log 2>&1 &
   adb start-server >/dev/null 2>&1
-  timeout 300 adb wait-for-device || say "adb never saw the device"
+  timeout 300 adb wait-for-device || { say "adb never saw the device"; say "--- emulator log ---"; cat /tmp/emu.log; }
   for i in $(seq 1 240); do
     [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
     sleep 2
