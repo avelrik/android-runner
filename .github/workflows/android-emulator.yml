@@ -1,8 +1,8 @@
 name: android-emulator
 
 # A free cloud Android: this job boots a real Android emulator on a GitHub runner,
-# installs an APK, launches it, and screenshots the screen. Manual only - nothing
-# runs on a timer, and a public repo uses no paid runner minutes.
+# installs an APK, launches it, taps it and screenshots the screen. Manual only -
+# nothing runs on a timer, and a public repo uses no paid runner minutes.
 on:
   workflow_dispatch:
     inputs:
@@ -37,7 +37,7 @@ jobs:
           curl -sSL -o app.apk "${{ github.event.inputs.apk }}"
           ls -l app.apk
 
-      - name: Boot emulator, install APK, launch it, screenshot
+      - name: Boot emulator, install APK, launch it, tap it, screenshot
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -55,10 +55,12 @@ jobs:
             adb shell monkey -p "${{ github.event.inputs.pkg }}" -c android.intent.category.LAUNCHER 1
             sleep 25
             adb shell dumpsys window | grep -E 'mCurrentFocus' || true
-            adb exec-out screencap -p > shot-app.png
-            adb shell input swipe 540 1600 540 400 300
-            sleep 3
-            adb exec-out screencap -p > shot-app-2.png
+            adb exec-out screencap -p > shot-1-models.png
+            # tap the Code tab in the bottom bar, then screenshot again: a tap that
+            # changes the screen is the proof the device is being driven, not just seen
+            adb shell input tap 125 2155
+            sleep 6
+            adb exec-out screencap -p > shot-2-code.png
             ls -l shot-*.png
 
       - name: Upload screenshots
