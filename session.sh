@@ -60,14 +60,16 @@ save(){
   say "gz made in $((S2-S1))s, upload done in $(( $(date +%s) - S2 ))s"
 }
 
-publish_url(){
-  printf '%s\n' "$1" > live.txt
-  git add -f live.txt
-  git -c user.name=phone-runner -c user.email=phone@users.noreply.github.com \
-      commit -q -m "live url: $(date -u +%FT%TZ)" >/dev/null 2>&1
-  git -c user.name=phone-runner -c user.email=phone@users.noreply.github.com \
-      pull -q --rebase --autostash origin main >/dev/null 2>&1 || true
-  git push -q origin HEAD:main >/dev/null 2>&1 && say "published live url" || say "could not publish live url"
+publish_state(){ # text: a live url, or booting / restarting
+  B64=$(printf '%s\n' "$1" | base64 -w0)
+  SHA=$(gh api "/repos/$REPO/contents/live.txt" --jq .sha 2>/dev/null || true)
+  if [ -n "$SHA" ]; then
+    gh api -X PUT "/repos/$REPO/contents/live.txt" -f message="live: $1" -f content="$B64" -f sha="$SHA" -f branch=main >/dev/null 2>&1 \
+      && say "published: $1" || say "could not publish: $1"
+  else
+    gh api -X PUT "/repos/$REPO/contents/live.txt" -f message="live: $1" -f content="$B64" -f branch=main >/dev/null 2>&1 \
+      && say "published: $1" || say "could not publish: $1"
+  fi
 }
 
 upload_shot(){ # name file
@@ -82,7 +84,7 @@ boot(){
         -no-snapshot -camera-back none -camera-front none -netdelay none -netspeed full \
         > /tmp/emu.log 2>&1 &
   adb start-server >/dev/null 2>&1
-  adb wait-for-device
+  timeout 300 adb wait-for-device || say "adb never saw the device"
   for i in $(seq 1 240); do
     [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
     sleep 2
@@ -145,15 +147,15 @@ serve(){
     sleep 2
   done
   if [ -z "$URL" ]; then say "TUNNEL FAILED"; tail -20 /tmp/cf.log; else
-    say "LIVE: $URL/?k=$CODE"
-    printf '%s/?k=%s\n' "$URL" "$CODE" > /tmp/liveurl
-    publish_url "$URL/?k=$CODE"
+    say "LIVE tunnel up: $URL (code not printed)"
+    publish_state "$URL"
   fi
 }
 
 on_exit(){
   rc=$?
   say "session ending rc=$rc"
+  publish_state restarting
   save
   say "state saved, total $(( $(date +%s) - T0 ))s"
   gh release upload state /tmp/session.log#session-$RUN.log --repo "$REPO" --clobber >/dev/null 2>&1
@@ -163,6 +165,7 @@ on_exit(){
 trap on_exit EXIT
 
 restore
+publish_state booting
 boot
 if [ "$RESTORED" = "1" ]; then after_restore_check; else first_run_setup; fi
 serve
