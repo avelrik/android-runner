@@ -1,4 +1,4 @@
-name: phone  # session trigger: edit this file to start one
+name: phone  # session trigger: edit this file to start one (3)
 
 # A persistent cloud Android phone.
 # Each run: restore the saved userdata image -> boot the emulator -> open a viewer
