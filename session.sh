@@ -88,7 +88,11 @@ boot(){
         -no-snapshot -camera-back none -camera-front none -netdelay none -netspeed full \
         > /tmp/emu.log 2>&1 &
   adb start-server >/dev/null 2>&1
-  timeout 300 adb wait-for-device || { say "adb never saw the device"; say "--- emulator log ---"; cat /tmp/emu.log; }
+  if ! timeout 240 adb wait-for-device; then
+    say "adb never saw the device"
+    say "--- emulator log ---"; cat /tmp/emu.log 2>&1
+    say "--- end log ---"; exit 1
+  fi
   for i in $(seq 1 240); do
     [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
     sleep 2
