@@ -99,13 +99,13 @@ function frame(){
 }
 setInterval(()=>{if(!busy){busy=true;frame();}},160);
 setInterval(()=>{fetch("/ping?k="+K).then(r=>r.json()).then(j=>{st.textContent=j.text;}).catch(()=>{st.textContent="offline";});},2000);
-function post(u,body){return fetch(u+"?k="+K,{method:"POST",body:body||""});}
-function k(c){post("/key?k="+K+"&c="+c);}
+function post(u,body){return fetch(u+(u.indexOf("?")>=0?"&":"?")+"k="+K,{method:"POST",body:body||""});}
+function k(c){post("/key?c="+c);}
 function send(){const e=document.getElementById('t');if(!e.value)return;post("/text",e.value);e.value="";}
 document.getElementById('t').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send();}});
 let sx=0,sy=0,t0=0,moved=false;
 function pt(e){const r=v.getBoundingClientRect();return [Math.round((e.clientX-r.left)*DW/r.width),Math.round((e.clientY-r.top)*DH/r.height)];}
-v.addEventListener('pointerdown',e=>{e.preventDefault();const p=pt(e);sx=p[0];sy=p[1];t0=Date.now();moved=false;v.setPointerCapture(e.pointerId);});
+v.addEventListener('pointerdown',e=>{e.preventDefault();const p=pt(e);sx=p[0];sy=p[1];t0=Date.now();moved=false;try{v.setPointerCapture(e.pointerId);}catch(_){}});
 v.addEventListener('pointermove',e=>{const p=pt(e);if(Math.abs(p[0]-sx)>12||Math.abs(p[1]-sy)>12)moved=true;});
 v.addEventListener('pointerup',e=>{e.preventDefault();const p=pt(e);const dt=Date.now()-t0;
  if(!moved&&dt<450){post("/tap?x="+sx+"&y="+sy);}
