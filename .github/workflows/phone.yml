@@ -15,6 +15,9 @@ on:
         default: '9'
   schedule:
     - cron: '*/15 * * * *'
+  push:
+    paths:
+      - '.github/workflows/phone.yml'
 
 concurrency:
   group: phone-device
