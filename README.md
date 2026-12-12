@@ -39,3 +39,33 @@ assistant in this workspace. Reads work and a workflow can be dispatched, but ev
 this README included, comes back `Resource not accessible by personal access token`. So the
 workflow file was committed through a signed-in browser session, and any future edit to it
 has to go the same way. Do not spend a turn discovering this again.
+
+## Proving an update fired
+
+The version chip in the header is the only honest signal that the app is running a new
+language. A publish that changed files but not the chip has not reached the app.
+
+1. Install the APK that carries the old language and launch it once. The chip reads the
+   language inside the APK, for example `lang 1.3.24`.
+2. Publish the new `lang.enc` and a `lang-manifest.json` naming its version and sha256, and
+   leave the APK alone. The app reads that manifest about a second after launch.
+3. Relaunch the app without reinstalling anything. The chip must read the new version, for
+   example `lang 1.3.54`.
+
+If the chip does not move, the update did not fire. That is a failed update, not a slow one:
+the app compares versions once at launch and never retries. The message line names the reason
+(`Update failed: ...`).
+
+## What happens when an update fails
+
+Nothing is lost and the app keeps the language it had. Every gate runs before anything is
+written: the download must match the manifest's sha256, must open with the app's key, must
+say the version the manifest says, and must not carry fewer models than the app can show. The
+write replaces `bundle.avb` through a temp file and a rename, so a failed replace throws
+"could not replace the bundle" and leaves the previous bundle in place. The app reboots into
+the new language only after a successful write.
+
+The one case that does not fall back is a stored bundle that exists but no longer opens, for
+example after a key change: `boot()` shows "language failed to load: <reason>" instead of
+using the copy inside the APK, and there is no reset control in the app. Treat the bundle key
+as part of the release contract, not a build detail.
